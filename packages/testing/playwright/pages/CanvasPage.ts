@@ -945,7 +945,7 @@ export class CanvasPage extends BasePage {
 	}
 
 	getCanvasHandlePlusWrapper(): Locator {
-		return this.page.getByTestId('canvas-handle-plus-wrapper');
+		return this.page.getByTestId('canvas-handle-plus-wrapper').locator('svg');
 	}
 
 	getCanvasHandlePlus(): Locator {
@@ -957,7 +957,8 @@ export class CanvasPage extends BasePage {
 			.locator(
 				`[data-test-id="canvas-node-output-handle"][data-node-name="${nodeName}"] [data-test-id="canvas-handle-plus-wrapper"]`,
 			)
-			.first();
+			.first()
+			.locator('svg');
 	}
 
 	stopExecutionWaitingForWebhookButton(): Locator {

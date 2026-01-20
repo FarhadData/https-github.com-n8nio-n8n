@@ -32,7 +32,6 @@ const emit = defineEmits<{
 const style = useCssModule();
 
 const classes = computed(() => [
-	'canvas-handle-plus-wrapper',
 	style.wrapper,
 	style[props.position],
 	style[props.type],
@@ -100,56 +99,90 @@ const plusPosition = computed(() => {
 	}
 });
 
+const containerStyles = computed(() => {
+	const [[lineX1, lineY1], [lineX2, lineY2]] = linePosition.value;
+	const [plusX, plusY] = plusPosition.value;
+	const plusSize = props.plusSize;
+
+	// Calculate bounding box covering both line and plus button, with 2x padding for safety margin
+	const width =
+		(Math.max(lineX1, lineX2, plusX, plusX + plusSize) -
+			Math.min(lineX1, lineX2, plusX, plusX + plusSize)) *
+		2;
+	const height =
+		(Math.max(lineY1, lineY2, plusY, plusY + plusSize) -
+			Math.min(lineY1, lineY2, plusY, plusY + plusSize)) *
+		2;
+
+	return {
+		'--canvas-handle-plus--event-blocker--width': `${width}px`,
+		'--canvas-handle-plus--event-blocker--height': `${height}px`,
+	};
+});
+
 function onClick(event: MouseEvent) {
 	emit('click:plus', event);
 }
 </script>
 
 <template>
-	<svg
-		data-test-id="canvas-handle-plus-wrapper"
-		:class="classes"
-		:viewBox="`0 0 ${viewBox.width} ${viewBox.height}`"
-		:style="styles"
-	>
-		<line
-			:class="[handleClasses, $style.line]"
-			:x1="linePosition[0][0]"
-			:y1="linePosition[0][1]"
-			:x2="linePosition[1][0]"
-			:y2="linePosition[1][1]"
-			stroke-width="2"
-		/>
-		<g
-			data-test-id="canvas-handle-plus"
-			:class="[$style.plus, handleClasses, 'clickable']"
-			:transform="`translate(${plusPosition[0]}, ${plusPosition[1]})`"
-			@click.stop="onClick"
-		>
-			<rect
-				:class="[handleClasses, 'clickable']"
-				x="2"
-				y="2"
-				width="20"
-				height="20"
-				stroke="light-dark(var(--color--neutral-200), var(--color--neutral-850))"
+	<div :class="$style.container" :style="containerStyles" data-test-id="canvas-handle-plus-wrapper">
+		<svg :class="classes" :viewBox="`0 0 ${viewBox.width} ${viewBox.height}`" :style="styles">
+			<line
+				:class="[handleClasses, $style.line]"
+				:x1="linePosition[0][0]"
+				:y1="linePosition[0][1]"
+				:x2="linePosition[1][0]"
+				:y2="linePosition[1][1]"
 				stroke-width="2"
-				rx="4"
-				fill="light-dark(var(--color--neutral-200), var(--color--neutral-850))"
 			/>
-			<path
-				stroke="currentColor"
-				stroke-width="1.5"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				d="M8 12h8m-4-4v8"
-				class="source clickable"
-			/>
-		</g>
-	</svg>
+			<g
+				data-test-id="canvas-handle-plus"
+				:class="[$style.plus, handleClasses, 'clickable']"
+				:transform="`translate(${plusPosition[0]}, ${plusPosition[1]})`"
+				@click.stop="onClick"
+			>
+				<rect
+					:class="[handleClasses, 'clickable']"
+					x="2"
+					y="2"
+					width="20"
+					height="20"
+					stroke="light-dark(var(--color--neutral-200), var(--color--neutral-850))"
+					stroke-width="2"
+					rx="4"
+					fill="light-dark(var(--color--neutral-200), var(--color--neutral-850))"
+				/>
+				<path
+					stroke="currentColor"
+					stroke-width="1.5"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					d="M8 12h8m-4-4v8"
+					class="source clickable"
+				/>
+			</g>
+		</svg>
+	</div>
 </template>
 
 <style lang="scss" module>
+.container {
+	position: relative;
+
+	&::before {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: var(--canvas-handle-plus--event-blocker--width, 0);
+		height: var(--canvas-handle-plus--event-blocker--height, 0);
+		pointer-events: auto;
+		/* stylelint-disable-next-line @n8n/css-var-naming */
+		transform: translate(-50%, -50%) scale(var(--canvas-zoom-compensation-factor, 1));
+	}
+}
+
 .wrapper {
 	position: relative;
 	/* stylelint-disable-next-line @n8n/css-var-naming */
