@@ -228,10 +228,10 @@ export class Server extends AbstractServer {
 		// Parse cookies for easier access
 		this.app.use(cookieParser());
 
-		const { restEndpoint, app } = this;
+		const { basePath, restEndpoint, app } = this;
 
 		const push = Container.get(Push);
-		push.setupPushHandler(restEndpoint, app);
+		push.setupPushHandler(basePath, restEndpoint, app);
 
 		if (push.isBidirectional) {
 			const { CollaborationService } = await import('@/collaboration/collaboration.service');
@@ -265,7 +265,7 @@ export class Server extends AbstractServer {
 
 		// Returns all the available timezones
 		const tzDataFile = resolve(CLI_DIR, 'dist/timezones.json');
-		this.app.get(`/${this.restEndpoint}/options/timezones`, (_, res) =>
+		this.app.get(`${basePath}/${this.restEndpoint}/options/timezones`, (_, res) =>
 			res.sendFile(tzDataFile, { dotfiles: 'allow' }),
 		);
 
@@ -294,7 +294,7 @@ export class Server extends AbstractServer {
 
 			const authenticationEnforced = overwriteEndpointMiddleware !== null;
 			this.app.post(
-				`/${this.endpointPresetCredentials}`,
+				`${basePath}/${this.endpointPresetCredentials}`,
 				async (req: express.Request, res: express.Response) => {
 					// If authentication is enforced we can allow multiple overwrites
 					if (!this.presetCredentialsLoaded || authenticationEnforced) {
@@ -328,14 +328,20 @@ export class Server extends AbstractServer {
 
 		// Protect type files with authentication regardless of UI availability
 		const authService = Container.get(AuthService);
-		const protectedTypeFiles = ['/types/nodes.json', '/types/credentials.json'];
+		const protectedTypeFiles = [`${basePath}/types/nodes.json`, `${basePath}/types/credentials.json`];
 		protectedTypeFiles.forEach((path) => {
 			this.app.get(
 				path,
 				authService.createAuthMiddleware({ allowSkipMFA: true, allowSkipPreviewAuth: true }),
 				async (_, res: express.Response) => {
 					res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-					res.sendFile(path.substring(1), {
+
+					let relativePath = path.substring(basePath.length);
+					if (relativePath.startsWith('/')) {
+						relativePath = relativePath.substring(1);
+					}
+
+					res.sendFile(relativePath, {
 						root: staticCacheDir,
 					});
 				},
@@ -345,14 +351,14 @@ export class Server extends AbstractServer {
 		if (frontendService) {
 			this.app.use(
 				[
-					'/icons/{@:scope/}:packageName/*path/*file.svg',
-					'/icons/{@:scope/}:packageName/*path/*file.png',
+					`${basePath}/icons/{@:scope/}:packageName/*path/*file.svg`,
+					`${basePath}/icons/{@:scope/}:packageName/*path/*file.png`,
 				],
 				async (req, res) => {
 					// eslint-disable-next-line prefer-const
 					let { scope, packageName } = req.params;
 					if (scope) packageName = `@${scope}/${packageName}`;
-					const filePath = this.loadNodesAndCredentials.resolveIcon(packageName, req.originalUrl);
+					const filePath = this.loadNodesAndCredentials.resolveIcon(basePath, packageName, req.originalUrl);
 					if (filePath) {
 						try {
 							await fsAccess(filePath);
@@ -380,7 +386,7 @@ export class Server extends AbstractServer {
 				}
 				res.sendStatus(404);
 			};
-			this.app.use('/schemas/:node/:version{/:resource}{/:operation}.json', serveSchemas);
+			this.app.use(`${basePath}/schemas/:node/:version{/:resource}{/:operation}.json`, serveSchemas);
 
 			const isTLSEnabled =
 				this.globalConfig.protocol === 'https' && !!(this.sslKey && this.sslCert);
@@ -462,7 +468,7 @@ export class Server extends AbstractServer {
 			};
 
 			this.app.use(
-				'/',
+				`${basePath}/`,
 				historyApiHandler,
 				express.static(staticCacheDir, {
 					...cacheOptions,
@@ -471,20 +477,20 @@ export class Server extends AbstractServer {
 				express.static(EDITOR_UI_DIST_DIR, cacheOptions),
 			);
 		} else {
-			this.app.use('/', express.static(staticCacheDir, cacheOptions));
+			this.app.use(`${basePath}/`, express.static(staticCacheDir, cacheOptions));
 		}
 
 		installGlobalProxyAgent();
 	}
 
 	private configureSettingsRoute() {
-		const { frontendService } = this;
+		const { frontendService, basePath } = this;
 		const authService = Container.get(AuthService);
 
 		if (frontendService) {
 			// Returns the current settings for the UI
 			this.app.get(
-				`/${this.restEndpoint}/settings`,
+				`${basePath}/${this.restEndpoint}/settings`,
 				authService.createAuthMiddleware({ allowSkipMFA: false, allowUnauthenticated: true }),
 				ResponseHelper.send(async (req: AuthenticatedRequest) => {
 					return req.user ? frontendService.getSettings() : frontendService.getPublicSettings();
@@ -509,8 +515,8 @@ export class Server extends AbstractServer {
 	}
 
 	protected setupPushServer(): void {
-		const { restEndpoint, server, app } = this;
-		Container.get(Push).setupPushServer(restEndpoint, server, app);
+		const { basePath, restEndpoint, server, app } = this;
+		Container.get(Push).setupPushServer(basePath, restEndpoint, server, app);
 		Container.get(ChatServer).setup(server, app);
 	}
 }
